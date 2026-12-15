@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Aperture,
   Check,
   Copy,
   Download,
+  Eye,
   FlipHorizontal,
   FlipVertical,
+  Loader2,
   Lock,
   Pipette,
   RotateCcw,
@@ -13,6 +16,12 @@ import {
 } from 'lucide-react';
 import { ToolItem } from '../../types';
 import { formatBytes, triggerDownload } from '../../utils/myFiles';
+import {
+  QUALITY_PRESETS,
+  QualityPresetId,
+  computeEnhancedDimensions,
+  renderEnhancedImage,
+} from '../../utils/qualityEnhancer';
 import { FileDropZone } from './FileDropZone';
 
 interface ImageToolWorkspaceProps {
@@ -96,6 +105,19 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
   const [scaleFactor, setScaleFactor] = useState<2 | 3 | 4>(2);
   const [sharpen, setSharpen] = useState(true);
 
+  // Quality Enhancer (1080p / 1440p / 2160p / 4K)
+  const [enhancePreset, setEnhancePreset] = useState<QualityPresetId>('1080p');
+  const [enhanceKeepAspect, setEnhanceKeepAspect] = useState(true);
+  const [enhanceSharpness, setEnhanceSharpness] = useState(55);
+  const [enhanceClarity, setEnhanceClarity] = useState(20);
+  const [enhanceVibrance, setEnhanceVibrance] = useState(15);
+  const [enhanceDenoise, setEnhanceDenoise] = useState(true);
+  const [enhanceFormat, setEnhanceFormat] = useState<'png' | 'jpeg' | 'webp'>('png');
+  const [enhancing, setEnhancing] = useState(false);
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [sourcePreviewUrl, setSourcePreviewUrl] = useState('');
+  const [enhancedDims, setEnhancedDims] = useState({ w: 0, h: 0 });
+
   // Blur / Pixelate
   const [blurMode, setBlurMode] = useState<'blur' | 'pixelate'>('blur');
   const [blurAmount, setBlurAmount] = useState(8);
@@ -139,6 +161,9 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
     setOutputBlob(null);
     setPickedColor(null);
     setPalette([]);
+    setCompareOriginal(false);
+    setSourcePreviewUrl('');
+    setEnhancedDims({ w: 0, h: 0 });
     if (tool.config?.targetFormat === 'jpeg' || tool.config?.targetFormat === 'webp' || tool.config?.targetFormat === 'png') {
       setFormat(tool.config.targetFormat);
     } else if (tool.engine === 'image-compress') {
@@ -152,8 +177,11 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
     const f = files[0];
     if (!f) return;
     setSourceFile(f);
+    setCompareOriginal(false);
     const reader = new FileReader();
     reader.onload = () => {
+      const dataUrl = String(reader.result);
+      setSourcePreviewUrl(dataUrl);
       const img = new Image();
       img.onload = () => {
         setImgEl(img);
@@ -189,7 +217,14 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
 
   // Render live processed output whenever parameters change
   useEffect(() => {
-    if (!imgEl || tool.engine === 'image-color-picker' || tool.engine === 'image-cleanup') return;
+    if (
+      !imgEl ||
+      tool.engine === 'image-color-picker' ||
+      tool.engine === 'image-cleanup' ||
+      tool.engine === 'image-enhance'
+    ) {
+      return;
+    }
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -402,6 +437,63 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
     roundPercent,
   ]);
 
+  // Dedicated debounced high-resolution Quality Enhancer pipeline (1080p / 1440p / 2160p / 4K)
+  useEffect(() => {
+    if (!imgEl || tool.engine !== 'image-enhance') return;
+    let cancelled = false;
+    const { width: targetW, height: targetH } = computeEnhancedDimensions(
+      imgEl.naturalWidth,
+      imgEl.naturalHeight,
+      enhancePreset,
+      enhanceKeepAspect
+    );
+    setEnhancedDims({ w: targetW, h: targetH });
+    setEnhancing(true);
+
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      const canvas = document.createElement('canvas');
+      renderEnhancedImage(canvas, imgEl, targetW, targetH, {
+        sharpness: enhanceSharpness,
+        clarity: enhanceClarity,
+        vibrance: enhanceVibrance,
+        denoise: enhanceDenoise,
+      });
+
+      const outMime = `image/${enhanceFormat}`;
+      canvas.toBlob(
+        (blob) => {
+          if (cancelled) return;
+          setEnhancing(false);
+          if (!blob) return;
+          setOutputBlob(blob);
+          setOutputSize(blob.size);
+          setOutputUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return URL.createObjectURL(blob);
+          });
+        },
+        outMime,
+        outMime === 'image/png' ? undefined : 0.96
+      );
+    }, 90);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    imgEl,
+    tool.engine,
+    enhancePreset,
+    enhanceKeepAspect,
+    enhanceSharpness,
+    enhanceClarity,
+    enhanceVibrance,
+    enhanceDenoise,
+    enhanceFormat,
+  ]);
+
   // Draw color picker canvas
   useEffect(() => {
     if (tool.engine !== 'image-color-picker' || !imgEl || !pickerCanvasRef.current) return;
@@ -432,7 +524,9 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
       : outputBlob.type.includes('webp')
         ? 'webp'
         : 'png';
-    const fileName = `${base}-${tool.id}.${ext}`;
+    const suffix =
+      tool.engine === 'image-enhance' ? `enhanced-${enhancePreset}` : tool.id;
+    const fileName = `${base}-${suffix}.${ext}`;
     onFileProduced(outputBlob, fileName);
     triggerDownload(outputUrl, fileName);
   };
@@ -442,7 +536,11 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
       <FileDropZone
         category="image"
         accept="image/*"
-        label="Upload Image from PC or Mobile"
+        label={
+          tool.engine === 'image-enhance'
+            ? 'Upload Image to Enhance (1080p / 1440p / 2160p / 4K)'
+            : 'Upload Image from PC or Mobile'
+        }
         sublabel="Supports JPG, PNG, WEBP, GIF, and BMP"
         onFilesSelected={handleFile}
       />
@@ -564,6 +662,14 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
           <span className="font-semibold text-slate-900 dark:text-white">{sourceFile.name}</span>
           {' · '}
           <span>{origDims.w} × {origDims.h}px</span>
+          {tool.engine === 'image-enhance' && enhancedDims.w > 0 && (
+            <>
+              {' → '}
+              <span className="font-semibold text-[#FF6B00]">
+                {enhancedDims.w} × {enhancedDims.h}px ({enhancePreset.toUpperCase()})
+              </span>
+            </>
+          )}
           {' · '}
           <span>Original {formatBytes(sourceFile.size)}</span>
           {outputSize > 0 && (
@@ -867,6 +973,139 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
             </div>
           )}
 
+          {tool.engine === 'image-enhance' && (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                  Target Quality Resolution
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {QUALITY_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setEnhancePreset(preset.id)}
+                      className={`p-2.5 rounded-xl border text-left transition-all ${
+                        enhancePreset === preset.id
+                          ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-sm'
+                          : 'bg-white dark:bg-[#161B22] text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#FF6B00]/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-extrabold">{preset.label}</span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            enhancePreset === preset.id
+                              ? 'bg-white/20 text-white'
+                              : 'bg-[#FFF5EB] dark:bg-[#FF6B00]/15 text-[#FF6B00]'
+                          }`}
+                        >
+                          {preset.badge}
+                        </span>
+                      </div>
+                      <p
+                        className={`mt-1 text-[11px] font-mono ${
+                          enhancePreset === preset.id ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {preset.width} × {preset.height}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  Output size:{' '}
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {enhancedDims.w} × {enhancedDims.h}px
+                  </span>
+                </p>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={enhanceKeepAspect}
+                  onChange={(e) => setEnhanceKeepAspect(e.target.checked)}
+                  className="accent-[#FF6B00]"
+                />
+                <span>Preserve original aspect ratio (no stretching)</span>
+              </label>
+
+              <div className="space-y-3 pt-1 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Detail &amp; Sharpness ({enhanceSharpness}%)
+                  </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={enhanceSharpness}
+                    onChange={(e) => setEnhanceSharpness(Number(e.target.value))}
+                    className="w-full accent-[#FF6B00]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Clarity &amp; Contrast ({enhanceClarity}%)
+                  </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={enhanceClarity}
+                    onChange={(e) => setEnhanceClarity(Number(e.target.value))}
+                    className="w-full accent-[#FF6B00]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Color Vibrance ({enhanceVibrance}%)
+                  </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={enhanceVibrance}
+                    onChange={(e) => setEnhanceVibrance(Number(e.target.value))}
+                    className="w-full accent-[#FF6B00]"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={enhanceDenoise}
+                    onChange={(e) => setEnhanceDenoise(e.target.checked)}
+                    className="accent-[#FF6B00]"
+                  />
+                  <span>Smart noise reduction before sharpening</span>
+                </label>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                  Export Format
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['png', 'jpeg', 'webp'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setEnhanceFormat(f)}
+                      className={`py-1.5 rounded-lg text-xs font-bold uppercase border ${
+                        enhanceFormat === f
+                          ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                          : 'bg-white dark:bg-[#161B22] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {f === 'jpeg' ? 'JPG' : f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {tool.engine === 'image-blur' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-2">
@@ -1132,26 +1371,81 @@ export function ImageToolWorkspace({ tool, onFileProduced }: ImageToolWorkspaceP
 
           <button
             type="button"
-            disabled={!outputBlob}
+            disabled={!outputBlob || enhancing}
             onClick={handleDownload}
             className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors"
           >
-            <Download className="w-4 h-4" />
-            <span>Download Processed Image</span>
+            {enhancing ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Enhancing to {enhancePreset.toUpperCase()}...</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                <span>
+                  {tool.engine === 'image-enhance'
+                    ? `Download ${enhancePreset.toUpperCase()} Image`
+                    : 'Download Processed Image'}
+                </span>
+              </>
+            )}
           </button>
         </div>
 
         {/* Live Preview Column */}
-        <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 checkerboard-bg p-6 flex items-center justify-center min-h-[360px]">
-          {outputUrl ? (
-            <img
-              src={outputUrl}
-              alt="Processed preview"
-              className="max-w-full max-h-[460px] object-contain rounded-lg shadow-sm"
-            />
-          ) : (
-            <p className="text-sm text-slate-500">Rendering preview...</p>
+        <div className="lg:col-span-2 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-[#0D1117]">
+          {tool.engine === 'image-enhance' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white dark:bg-[#161B22] border-b border-slate-200 dark:border-slate-800 text-xs">
+              <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                <Aperture className="w-3.5 h-3.5 text-[#FF6B00]" />
+                <span>
+                  {compareOriginal
+                    ? `Original (${origDims.w}×${origDims.h})`
+                    : `Enhanced ${enhancePreset.toUpperCase()} (${enhancedDims.w}×${enhancedDims.h})`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareOriginal((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-semibold border transition-colors ${
+                  compareOriginal
+                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900'
+                    : 'bg-[#FFF5EB] dark:bg-[#FF6B00]/15 text-[#FF6B00] border-[#FF6B00]/30'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>{compareOriginal ? 'Show Enhanced' : 'Compare Original'}</span>
+              </button>
+            </div>
           )}
+
+          <div className="relative flex-1 checkerboard-bg p-4 sm:p-6 flex items-center justify-center min-h-[340px]">
+            {tool.engine === 'image-enhance' && compareOriginal && sourcePreviewUrl ? (
+              <img
+                src={sourcePreviewUrl}
+                alt="Original preview"
+                className="max-w-full max-h-[460px] object-contain rounded-lg shadow-sm"
+              />
+            ) : outputUrl ? (
+              <img
+                src={outputUrl}
+                alt="Processed preview"
+                className="max-w-full max-h-[460px] object-contain rounded-lg shadow-sm"
+              />
+            ) : (
+              <p className="text-sm text-slate-500">Rendering preview...</p>
+            )}
+
+            {enhancing && (
+              <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center">
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#161B22] text-slate-900 dark:text-white text-xs font-semibold shadow-lg">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#FF6B00]" />
+                  <span>Enhancing to {enhancePreset.toUpperCase()}...</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

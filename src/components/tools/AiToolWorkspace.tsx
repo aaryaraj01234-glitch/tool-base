@@ -4,8 +4,8 @@ import {
   Copy,
   Download,
   Loader2,
+  PenLine,
   ScanText,
-  Sparkles,
 } from 'lucide-react';
 import { ToolItem } from '../../types';
 import { triggerDownload } from '../../utils/myFiles';
@@ -399,7 +399,7 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
             </>
           ) : (
             <>
-              <Sparkles className="w-4 h-4" />
+              <PenLine className="w-4 h-4" />
               <span>Generate</span>
             </>
           )}

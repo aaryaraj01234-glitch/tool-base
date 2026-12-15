@@ -250,7 +250,7 @@ export const TOOLS: ToolItem[] = [
     engine: 'image-cleanup',
     popular: true,
     popularOrder: 12,
-    icon: 'Wand2',
+    icon: 'Brush',
     pastelBg: 'bg-[#E9F9E6] dark:bg-emerald-950/60',
     pastelText: 'text-[#4BBF52]',
   },
@@ -339,6 +339,14 @@ export const TOOLS: ToolItem[] = [
   },
 
   // ==================== REMAINING IMAGE TOOLS ====================
+  {
+    id: 'image-quality-enhancer',
+    name: 'Quality Enhancer',
+    description: 'Enhance image sharpness, clarity, and upscale resolution to 1080p, 1440p, 2160p, and 4K UHD',
+    category: 'image',
+    engine: 'image-enhance',
+    icon: 'Aperture',
+  },
   {
     id: 'photo-cleanup',
     name: 'Photo Cleanup',
@@ -657,7 +665,15 @@ export const TOOLS: ToolItem[] = [
     },
   },
 
-  // ==================== VIDEO TOOLS (8) ====================
+  // ==================== VIDEO TOOLS (9) ====================
+  {
+    id: 'video-quality-enhancer',
+    name: 'Quality Enhancer',
+    description: 'Enhance video quality, sharpness, and upscale resolution to 1080p, 1440p, 2160p, and 4K UHD',
+    category: 'video',
+    engine: 'video-enhance',
+    icon: 'MonitorUp',
+  },
   {
     id: 'mute-video',
     name: 'Mute Video',

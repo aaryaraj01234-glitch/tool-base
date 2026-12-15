@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   AlignLeft,
+  Aperture,
   ArrowUpDown,
   AudioLines,
   Binary,
   BookOpen,
   Braces,
   Briefcase,
+  Brush,
   Camera,
   CaseSensitive,
   CheckCheck,
@@ -40,6 +42,7 @@ import {
   Mail,
   Maximize2,
   Minimize2,
+  MonitorUp,
   Music,
   Newspaper,
   PenTool,
@@ -63,19 +66,20 @@ import {
   Trash2,
   Type,
   VolumeX,
-  Wand2,
   Wrench,
   type LucideProps,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   AlignLeft,
+  Aperture,
   ArrowUpDown,
   AudioLines,
   Binary,
   BookOpen,
   Braces,
   Briefcase,
+  Brush,
   Camera,
   CaseSensitive,
   CheckCheck,
@@ -109,6 +113,7 @@ const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   Mail,
   Maximize2,
   Minimize2,
+  MonitorUp,
   Music,
   Newspaper,
   PenTool,
@@ -132,7 +137,6 @@ const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   Trash2,
   Type,
   VolumeX,
-  Wand2,
 };
 
 interface ToolIconProps {
