@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Poppins", system-ui, -apple-system, sans-serif;
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tinywow-hero-bg {
+  background:
+    radial-gradient(65% 60% at 50% 45%, rgba(255, 224, 194, 0.65) 0%, rgba(255, 246, 236, 0.38) 55%, rgba(255, 255, 255, 1) 100%);
+}
+
+.dark .tinywow-hero-bg {
+  background:
+    radial-gradient(60% 55% at 50% 35%, rgba(255, 107, 0, 0.14) 0%, rgba(13, 17, 23, 0) 70%),
+    linear-gradient(180deg, #0D1117 0%, #0F141D 100%);
+}
+
+.tinywow-card-shadow {
+  box-shadow: 0 10px 30px rgba(28, 45, 82, 0.06);
+}
+
+.dark .tinywow-card-shadow {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.checkerboard-bg {
+  background-image:
+    linear-gradient(45deg, #E2E8F0 25%, transparent 25%),
+    linear-gradient(-45deg, #E2E8F0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #E2E8F0 75%),
+    linear-gradient(-45deg, transparent 75%, #E2E8F0 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+.dark .checkerboard-bg {
+  background-image:
+    linear-gradient(45deg, #1E293B 25%, transparent 25%),
+    linear-gradient(-45deg, #1E293B 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1E293B 75%),
+    linear-gradient(-45deg, transparent 75%, #1E293B 75%);
+}
+
+/* Hide horizontal scrollbar on featured carousel */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
