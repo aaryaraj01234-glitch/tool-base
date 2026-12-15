@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,19 +11,206 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '25mb' }));
 
-function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured in environment secrets.');
+const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_TIMEOUT_MS = 45_000;
+
+const ALLOWED_TONES = new Set([
+  'Professional',
+  'Casual',
+  'Academic',
+  'Persuasive',
+  'Friendly',
+  'Concise',
+]);
+
+const ALLOWED_LENGTHS = new Set(['Short', 'Medium', 'Long']);
+
+const ALLOWED_LANGUAGES = new Set([
+  'English',
+  'Hindi',
+  'Spanish',
+  'French',
+  'German',
+  'Portuguese',
+  'Japanese',
+  'Arabic',
+]);
+
+const ALLOWED_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+const MAX_PROMPT_LENGTH = 25_000;
+const MAX_EXTRA_CONTEXT_LENGTH = 5_000;
+const MAX_IMAGE_BASE64_LENGTH = 15_000_000;
+
+class OpenRouterRequestError extends Error {
+  status: number;
+  constructor(message: string, status = 502) {
+    super(message);
+    this.name = 'OpenRouterRequestError';
+    this.status = status;
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+}
+
+function getOpenRouterApiKey(): string {
+  const apiKey = (
+    process.env.OPENROUTER_API_KEY ||
+    process.env.OPEN_ROUTER_API_KEY ||
+    process.env.OPENROUTER_KEY ||
+    ''
+  ).trim();
+
+  if (!apiKey) {
+    throw new OpenRouterRequestError(
+      'OpenRouter API key is not configured on the server. Add OPENROUTER_API_KEY in Settings -> Secrets and restart.',
+      503
+    );
+  }
+  return apiKey;
+}
+
+type OpenRouterMessageContent =
+  | string
+  | Array<
+      | { type: 'text'; text: string }
+      | { type: 'image_url'; image_url: { url: string } }
+    >;
+
+interface OpenRouterMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: OpenRouterMessageContent;
+}
+
+interface OpenRouterResponsePayload {
+  choices?: Array<{
+    message?: {
+      content?: string | Array<{ type?: string; text?: string }>;
+    };
+  }>;
+  error?: {
+    message?: string;
+    code?: number | string;
+  };
+}
+
+function extractMessageText(payload: OpenRouterResponsePayload): string {
+  const content = payload.choices?.[0]?.message?.content;
+  if (typeof content === 'string') {
+    return content.trim();
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
+      .join('\n')
+      .trim();
+  }
+  return '';
+}
+
+async function callOpenRouter(
+  messages: OpenRouterMessage[],
+  candidateModels: Array<string | undefined>
+): Promise<string> {
+  const apiKey = getOpenRouterApiKey();
+  const models = Array.from(
+    new Set(
+      candidateModels
+        .map((m) => (typeof m === 'string' ? m.trim() : ''))
+        .filter((m) => m.length > 0)
+    )
+  );
+
+  const referer = (process.env.APP_URL || `http://localhost:${PORT}`).trim();
+  let lastStatus = 502;
+  let lastError = 'The AI service is temporarily unavailable. Please try again.';
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), OPENROUTER_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(OPENROUTER_API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': referer,
+          'X-Title': 'Tool Base',
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.7,
+        }),
+        signal: controller.signal,
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as OpenRouterResponsePayload;
+
+      if (response.ok) {
+        const text = extractMessageText(payload);
+        if (text) {
+          return text;
+        }
+        lastStatus = 502;
+        lastError = 'The AI model returned an empty response. Please try again.';
+        continue;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw new OpenRouterRequestError(
+          'OpenRouter authentication failed. Please verify OPENROUTER_API_KEY in Settings -> Secrets.',
+          502
+        );
+      }
+
+      const retryableFallback =
+        response.status === 402 ||
+        response.status === 404 ||
+        response.status === 429 ||
+        response.status === 503;
+
+      if (response.status === 429) {
+        lastStatus = 429;
+        lastError = 'AI service rate limit reached. Please wait a moment and try again.';
+      } else if (response.status === 402) {
+        lastStatus = 502;
+        lastError = 'OpenRouter account has insufficient credits for the selected model.';
+      } else {
+        lastStatus = 502;
+        lastError = 'The AI service could not complete this request. Please try again.';
+      }
+
+      if (retryableFallback && i < models.length - 1) {
+        continue;
+      }
+
+      throw new OpenRouterRequestError(lastError, lastStatus);
+    } catch (err: unknown) {
+      if (err instanceof OpenRouterRequestError) {
+        throw err;
+      }
+      if (err instanceof Error && err.name === 'AbortError') {
+        lastStatus = 504;
+        lastError = 'The AI request timed out. Please try again.';
+      } else {
+        lastStatus = 502;
+        lastError = 'Unable to reach the AI service right now. Please try again.';
+      }
+      if (i === models.length - 1) {
+        throw new OpenRouterRequestError(lastError, lastStatus);
+      }
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  throw new OpenRouterRequestError(lastError, lastStatus);
 }
 
 const TOOL_SYSTEM_PROMPTS: Record<string, string> = {
@@ -85,93 +271,134 @@ app.post('/api/ai/write', async (req, res) => {
       extraContext = '',
     } = req.body ?? {};
 
-    if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+    if (typeof prompt !== 'string' || !prompt.trim()) {
       res.status(400).json({ error: 'Please enter a topic or text to process.' });
       return;
     }
 
-    const baseInstruction =
-      TOOL_SYSTEM_PROMPTS[String(toolId)] ||
-      'You are a helpful professional writing assistant. Produce clear, accurate, well-structured content.';
-
-    const lengthGuide =
-      length === 'Short'
-        ? 'Keep the response concise (around 100-180 words).'
-        : length === 'Long'
-          ? 'Write a thorough, detailed response (around 450-700 words).'
-          : 'Write a balanced medium-length response (around 220-380 words).';
-
-    const systemInstruction = `${baseInstruction}\nTone: ${tone}.\nTarget language: ${language}.\n${lengthGuide}`;
-
-    const userContent = extraContext
-      ? `${prompt.trim()}\n\nAdditional details: ${String(extraContext).trim()}`
-      : prompt.trim();
-
-    const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: userContent,
-      config: {
-        systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
-
-    const text = response.text?.trim() || '';
-    if (!text) {
-      res.status(502).json({ error: 'The model returned an empty response. Please try again.' });
+    const trimmedPrompt = prompt.trim();
+    if (trimmedPrompt.length > MAX_PROMPT_LENGTH) {
+      res.status(400).json({
+        error: `Input is too long. Please keep it under ${MAX_PROMPT_LENGTH.toLocaleString()} characters.`,
+      });
       return;
     }
 
+    const safeExtraContext =
+      typeof extraContext === 'string' ? extraContext.trim().slice(0, MAX_EXTRA_CONTEXT_LENGTH) : '';
+    const safeTone =
+      typeof tone === 'string' && ALLOWED_TONES.has(tone) ? tone : 'Professional';
+    const safeLength =
+      typeof length === 'string' && ALLOWED_LENGTHS.has(length) ? length : 'Medium';
+    const safeLanguage =
+      typeof language === 'string' && ALLOWED_LANGUAGES.has(language) ? language : 'English';
+    const safeToolId = typeof toolId === 'string' ? toolId.trim() : '';
+
+    const baseInstruction =
+      TOOL_SYSTEM_PROMPTS[safeToolId] ||
+      'You are a helpful professional writing assistant. Produce clear, accurate, well-structured content.';
+
+    const lengthGuide =
+      safeLength === 'Short'
+        ? 'Keep the response concise (around 100-180 words).'
+        : safeLength === 'Long'
+          ? 'Write a thorough, detailed response (around 450-700 words).'
+          : 'Write a balanced medium-length response (around 220-380 words).';
+
+    const systemInstruction = `${baseInstruction}\nTone: ${safeTone}.\nTarget language: ${safeLanguage}.\n${lengthGuide}`;
+
+    const userContent = safeExtraContext
+      ? `${trimmedPrompt}\n\nAdditional details: ${safeExtraContext}`
+      : trimmedPrompt;
+
+    const text = await callOpenRouter(
+      [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userContent },
+      ],
+      [process.env.OPENROUTER_MODEL, 'openai/gpt-4o-mini', 'openrouter/free']
+    );
+
     res.json({ text });
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : 'An unexpected error occurred while generating text.';
-    console.error('[api/ai/write] error:', message);
-    res.status(500).json({ error: message });
+    if (err instanceof OpenRouterRequestError) {
+      console.error(`[api/ai/write] OpenRouter error (${err.status}):`, err.message);
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    console.error('[api/ai/write] unexpected error');
+    res.status(500).json({ error: 'An unexpected error occurred while generating text.' });
   }
 });
 
 app.post('/api/ai/ocr', async (req, res) => {
   try {
     const { imageBase64, mimeType = 'image/png', mode = 'ocr' } = req.body ?? {};
-    if (!imageBase64 || typeof imageBase64 !== 'string') {
+    if (typeof imageBase64 !== 'string' || !imageBase64.trim()) {
       res.status(400).json({ error: 'Please upload an image first.' });
       return;
     }
 
-    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+    if (imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+      res.status(400).json({ error: 'Image is too large. Please upload a smaller image (under 10 MB).' });
+      return;
+    }
+
+    const rawMime =
+      typeof mimeType === 'string' ? mimeType.toLowerCase().trim() : 'image/png';
+    const normalizedMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+    if (!ALLOWED_IMAGE_MIMES.has(normalizedMime)) {
+      res.status(400).json({
+        error: 'Unsupported image format. Please upload a PNG, JPG, WebP, or GIF image.',
+      });
+      return;
+    }
+
+    const cleanBase64 = (
+      imageBase64.includes(',') ? imageBase64.split(',').slice(1).join(',') : imageBase64
+    ).replace(/\s+/g, '');
+
+    if (!cleanBase64 || !/^[A-Za-z0-9+/=]+$/.test(cleanBase64)) {
+      res.status(400).json({ error: 'Invalid image payload. Please upload the image again.' });
+      return;
+    }
+
+    const safeMode = mode === 'describe' ? 'describe' : 'ocr';
     const prompt =
-      mode === 'describe'
+      safeMode === 'describe'
         ? 'Provide a clear, detailed description and accessible alt-text for this image, including key visual elements, colors, composition, and any visible text.'
         : 'Extract and transcribe ALL text visible in this image accurately, preserving line breaks, headings, and table/list structure as closely as possible. If no text is found, clearly state that no readable text was detected.';
 
-    const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType: String(mimeType),
-              data: cleanBase64,
-            },
-          },
-          { text: prompt },
-        ],
-      },
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
+    const dataUrl = `data:${normalizedMime};base64,${cleanBase64}`;
 
-    const text = response.text?.trim() || '';
+    const text = await callOpenRouter(
+      [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: dataUrl } },
+          ],
+        },
+      ],
+      [
+        process.env.OPENROUTER_VISION_MODEL,
+        process.env.OPENROUTER_MODEL,
+        'openai/gpt-4o-mini',
+        'google/gemma-3-27b-it:free',
+        'openrouter/free',
+      ]
+    );
+
     res.json({ text: text || 'No readable text detected in this image.' });
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : 'An unexpected error occurred while analyzing the image.';
-    console.error('[api/ai/ocr] error:', message);
-    res.status(500).json({ error: message });
+    if (err instanceof OpenRouterRequestError) {
+      console.error(`[api/ai/ocr] OpenRouter error (${err.status}):`, err.message);
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    console.error('[api/ai/ocr] unexpected error');
+    res.status(500).json({ error: 'An unexpected error occurred while analyzing the image.' });
   }
 });
 
