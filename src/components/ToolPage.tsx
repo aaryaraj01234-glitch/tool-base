@@ -57,11 +57,11 @@ export function ToolPage({
       {/* Top Breadcrumb & Title Header */}
       <div className="bg-white dark:bg-[#0D1117] border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-8">
-          <nav className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
+          <nav className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
             <button type="button" onClick={onGoHome} className="hover:text-[#FF6B00]">
               Home
             </button>
-            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+            <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
             <button
               type="button"
               onClick={() => onSelectCategory(tool.category)}
@@ -69,7 +69,7 @@ export function ToolPage({
             >
               {category.name}
             </button>
-            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+            <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
             <span className="text-slate-800 dark:text-slate-200">{tool.name}</span>
           </nav>
 
@@ -81,10 +81,10 @@ export function ToolPage({
                 <ToolIcon name={tool.icon} className="w-6 h-6" />
               </span>
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1E2330] dark:text-white">
+            <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E2330] dark:text-white">
               {tool.name}
             </h1>
-            <p className="mt-2.5 text-base text-slate-600 dark:text-slate-400">
+            <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400">
               {tool.description}
             </p>
           </div>
@@ -92,8 +92,8 @@ export function ToolPage({
       </div>
 
       {/* Main Tool Workspace */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-4">
-        <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8">
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 -mt-4">
+        <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-4 sm:p-8">
           {renderWorkspace()}
         </div>
 

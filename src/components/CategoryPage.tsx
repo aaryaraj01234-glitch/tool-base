@@ -33,7 +33,7 @@ export function CategoryPage({
     <div className="min-h-[70vh] bg-[#F8FAFC] dark:bg-[#0F141D]">
       {/* Category Header Banner */}
       <div className={`bg-gradient-to-r ${category.gradientClass} text-white`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
           <button
             type="button"
             onClick={onGoHome}
@@ -45,10 +45,10 @@ export function CategoryPage({
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl">
-              <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
+              <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight">
                 {category.name}
               </h1>
-              <p className="mt-2.5 text-base text-white/90 leading-relaxed">
+              <p className="mt-2.5 text-sm sm:text-base text-white/90 leading-relaxed">
                 {category.description}
               </p>
             </div>
@@ -69,7 +69,7 @@ export function CategoryPage({
 
       {/* Category Switcher Tabs */}
       <div className="bg-white dark:bg-[#0D1117] border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
           {CATEGORIES.map((cat) => (
             <button
               key={cat.id}

@@ -169,7 +169,7 @@ export default function App() {
         : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-white dark:bg-[#0D1117] text-[#1E2330] dark:text-[#F1F5F9]">
+    <div className="min-h-screen flex flex-col overflow-x-hidden bg-white dark:bg-[#0D1117] text-[#1E2330] dark:text-[#F1F5F9]">
       <Header
         isHome={view.type === 'home'}
         activeCategory={activeCategory}
@@ -227,7 +227,7 @@ export default function App() {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Scroll to top"
-          className="fixed bottom-6 right-6 z-30 w-12 h-12 rounded-full bg-[#FF6B00] hover:bg-[#E65A00] text-white shadow-lg flex items-center justify-center transition-transform hover:-translate-y-0.5"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#FF6B00] hover:bg-[#E65A00] text-white shadow-lg flex items-center justify-center transition-transform hover:-translate-y-0.5"
         >
           <ChevronUp className="w-5 h-5" />
         </button>

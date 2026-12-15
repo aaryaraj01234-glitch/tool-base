@@ -122,7 +122,7 @@ export function HomePage({
   return (
     <div className="bg-white dark:bg-[#0D1117]">
       {/* ==================== SECTION 1: HERO + 5 CARDS + STATS ==================== */}
-      <section className="relative tinywow-hero-bg pt-14 pb-16 sm:pt-20 sm:pb-20 overflow-hidden">
+      <section className="relative tinywow-hero-bg pt-8 pb-10 sm:pt-20 sm:pb-20 overflow-hidden">
         {/* Exact Floating Geometric Confetti Shapes from Screenshot 1 */}
         <div className="pointer-events-none select-none hidden md:block" aria-hidden="true">
           <svg className="absolute top-3 left-[10%] w-10 h-10 opacity-90" viewBox="0 0 36 36">
@@ -156,30 +156,30 @@ export function HomePage({
           </svg>
         </div>
 
-        <div className="relative max-w-[1320px] mx-auto px-5 sm:px-8">
-          {/* Hero Headline — Full Scale */}
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-8">
+          {/* Hero Headline — Responsive across phones, tablets, and desktop */}
           <div className="text-center max-w-6xl mx-auto">
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] xl:text-[64px] font-extrabold tracking-tight text-[#1E2330] dark:text-white leading-[1.18] flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5">
+            <h1 className="font-display text-[30px] sm:text-5xl lg:text-[54px] xl:text-[64px] font-extrabold tracking-tight text-[#1E2330] dark:text-white leading-[1.2] sm:leading-[1.18] flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-4 gap-y-2 sm:gap-y-2.5">
               <span>Free Tools to Make</span>
               <span
                 style={{ backgroundColor: currentPhrase.bg }}
-                className="inline-block px-5 xl:px-6 py-1.5 text-white font-extrabold transition-colors duration-300"
+                className="inline-block px-3.5 sm:px-5 xl:px-6 py-1 sm:py-1.5 text-white font-extrabold transition-colors duration-300"
               >
                 {currentPhrase.text}
               </span>
               <span>Simple</span>
             </h1>
-            <p className="mt-6 text-[16.5px] sm:text-[18.5px] text-[#5B6270] dark:text-slate-400">
+            <p className="mt-4 sm:mt-6 text-[14.5px] sm:text-[18.5px] text-[#5B6270] dark:text-slate-400 max-w-xl sm:max-w-none mx-auto">
               We offer PDF, video, image and other online tools to make your life easier
             </p>
 
-            {/* Full-Scale Floating Pill Search Bar */}
+            {/* Responsive Floating Pill Search Bar */}
             <form
               onSubmit={handleHeroSearchSubmit}
-              className="mt-10 relative max-w-[680px] mx-auto"
+              className="mt-7 sm:mt-10 relative max-w-[680px] mx-auto"
             >
-              <div className="flex items-center bg-white dark:bg-[#161B22] rounded-full p-2.5 pl-7 shadow-[0_14px_42px_rgba(30,64,128,0.09)] border border-slate-100 dark:border-slate-800 focus-within:ring-4 focus-within:ring-[#FF6B00]/15 transition-all">
-                <Search className="w-7 h-7 text-[#FF6B00] shrink-0" strokeWidth={2} />
+              <div className="flex items-center bg-white dark:bg-[#161B22] rounded-full p-1.5 pl-4 sm:p-2.5 sm:pl-7 shadow-[0_14px_42px_rgba(30,64,128,0.09)] border border-slate-100 dark:border-slate-800 focus-within:ring-4 focus-within:ring-[#FF6B00]/15 transition-all">
+                <Search className="w-5 h-5 sm:w-7 sm:h-7 text-[#FF6B00] shrink-0" strokeWidth={2} />
                 <input
                   type="text"
                   value={searchQuery}
@@ -187,11 +187,11 @@ export function HomePage({
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   placeholder="Search"
-                  className="w-full px-5 py-3 bg-transparent text-[17px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                  className="w-full min-w-0 px-3 sm:px-5 py-2 sm:py-3 bg-transparent text-[15px] sm:text-[17px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="px-10 py-3.5 bg-[#FF6B00] hover:bg-[#E65A00] text-white text-[16px] font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 shadow-xs"
+                  className="px-5 sm:px-10 py-2.5 sm:py-3.5 bg-[#FF6B00] hover:bg-[#E65A00] text-white text-[14px] sm:text-[16px] font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 shadow-xs"
                 >
                   Search
                 </button>
@@ -246,7 +246,7 @@ export function HomePage({
           </div>
 
           {/* 5 FULL-SIZE TWO-TONE CATEGORY CARDS */}
-          <div className="relative mt-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+          <div className="relative mt-10 sm:mt-14 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
             <svg
               className="hidden lg:block pointer-events-none absolute -top-6 right-8 w-10 h-10 z-10"
               viewBox="0 0 36 36"
@@ -271,7 +271,7 @@ export function HomePage({
               >
                 {/* Top Colored Block */}
                 <div
-                  className={`bg-gradient-to-br ${cat.gradientClass} px-5 pt-5 pb-6 text-white flex-1 flex flex-col justify-between min-h-[205px]`}
+                  className={`bg-gradient-to-br ${cat.gradientClass} px-5 pt-5 pb-6 text-white flex-1 flex flex-col justify-between min-h-[172px] sm:min-h-[205px]`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="w-[52px] h-[52px] rounded-full bg-white/25 flex items-center justify-center shrink-0">
@@ -318,8 +318,8 @@ export function HomePage({
           </div>
 
           {/* FULL-SCALE STATS STRIP */}
-          <div className="mt-16 rounded-2xl bg-[#FFF6EC] dark:bg-[#1A1612] px-8 sm:px-14 py-9">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x divide-orange-200/70 dark:divide-slate-700/70">
+          <div className="mt-10 sm:mt-16 rounded-2xl bg-[#FFF6EC] dark:bg-[#1A1612] px-4 sm:px-14 py-6 sm:py-9">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-8 lg:gap-0 lg:divide-x divide-orange-200/70 dark:divide-slate-700/70">
               {[
                 { num: '1m', line1: 'Active', line2: 'Users' },
                 { num: '10m', line1: 'Files', line2: 'Converted' },
@@ -328,12 +328,12 @@ export function HomePage({
               ].map((stat) => (
                 <div
                   key={stat.num}
-                  className="flex items-center justify-center gap-5 lg:px-8"
+                  className="flex items-center justify-center gap-2.5 sm:gap-5 lg:px-8"
                 >
-                  <span className="font-display text-4xl sm:text-[48px] xl:text-[52px] font-extrabold text-[#FF6B00] leading-none tabular-nums">
+                  <span className="font-display text-[28px] sm:text-[48px] xl:text-[52px] font-extrabold text-[#FF6B00] leading-none tabular-nums">
                     {stat.num}
                   </span>
-                  <div className="text-left text-[15px] sm:text-[16.5px] font-medium text-[#3E4554] dark:text-slate-300 leading-snug">
+                  <div className="text-left text-[12.5px] sm:text-[16.5px] font-medium text-[#3E4554] dark:text-slate-300 leading-snug">
                     <span className="block">{stat.line1}</span>
                     <span className="block">{stat.line2}</span>
                   </div>
@@ -347,21 +347,21 @@ export function HomePage({
       {/* ==================== SECTION 2: OUR MOST POPULAR TOOLS ==================== */}
       <section
         ref={popularRef}
-        className="mx-3 sm:mx-8 my-6 rounded-[40px] bg-[#FFF5EB] dark:bg-[#161210] py-20 sm:py-24"
+        className="mx-2 sm:mx-8 my-4 sm:my-6 rounded-[24px] sm:rounded-[40px] bg-[#FFF5EB] dark:bg-[#161210] py-12 sm:py-24"
       >
-        <div className="max-w-[1320px] mx-auto px-5 sm:px-8">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-8">
           <div className="text-center max-w-3xl mx-auto">
-            <h2 className="font-display text-4xl sm:text-[48px] xl:text-[52px] font-extrabold tracking-tight text-[#1E2330] dark:text-white">
+            <h2 className="font-display text-[28px] sm:text-[48px] xl:text-[52px] font-extrabold tracking-tight text-[#1E2330] dark:text-white leading-tight">
               Our Most Popular Tools
             </h2>
-            <p className="mt-4 text-[16.5px] sm:text-[18px] text-[#5B6270] dark:text-slate-400">
+            <p className="mt-3 sm:mt-4 text-[14.5px] sm:text-[18px] text-[#5B6270] dark:text-slate-400">
               We present the best of the best. All free, no catch
             </p>
           </div>
 
-          {/* Floating White Pill Category Tab Bar */}
-          <div className="mt-12 flex justify-center">
-            <div className="inline-flex flex-wrap items-center justify-center gap-1 xl:gap-1.5 p-2 xl:p-2.5 bg-white dark:bg-[#161B22] rounded-2xl lg:rounded-full shadow-[0_10px_35px_rgba(25,55,110,0.06)] border border-slate-100 dark:border-slate-800">
+          {/* Floating White Pill Category Tab Bar (horizontally swipeable on phones) */}
+          <div className="mt-8 sm:mt-12 flex justify-center">
+            <div className="w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar flex sm:inline-flex items-center sm:justify-center flex-nowrap lg:flex-wrap gap-1 xl:gap-1.5 p-1.5 sm:p-2 xl:p-2.5 bg-white dark:bg-[#161B22] rounded-full shadow-[0_10px_35px_rgba(25,55,110,0.06)] border border-slate-100 dark:border-slate-800">
               {POPULAR_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -372,7 +372,7 @@ export function HomePage({
                       setActiveTab(tab.id);
                       setShowAllTools(false);
                     }}
-                    className={`inline-flex items-center gap-2 px-4 xl:px-5 py-2.5 xl:py-3 rounded-full text-[13.5px] xl:text-[14.5px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 xl:px-5 py-2 sm:py-2.5 xl:py-3 rounded-full text-[13px] sm:text-[13.5px] xl:text-[14.5px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       isActive
                         ? 'bg-[#FF6B00] text-white shadow-xs'
                         : 'text-[#373D4A] dark:text-slate-300 hover:text-[#FF6B00] hover:bg-orange-50/70 dark:hover:bg-slate-800'
@@ -389,7 +389,7 @@ export function HomePage({
           </div>
 
           {/* Full-Scale 4-Column White Tool Cards Grid (Zero Ads) */}
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="mt-8 sm:mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             {displayedTools.map((tool, index) => {
               const cat = CATEGORY_MAP[tool.category];
               const fallback = PASTEL_FALLBACKS[index % PASTEL_FALLBACKS.length];
@@ -447,27 +447,27 @@ export function HomePage({
       </section>
 
       {/* ==================== SECTION 3: FREE TOOLS YOU'D USUALLY PAY FOR ==================== */}
-      <section className="py-20 sm:py-24 bg-white dark:bg-[#0D1117]">
-        <div className="max-w-[1320px] mx-auto px-5 sm:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+      <section className="py-12 sm:py-24 bg-white dark:bg-[#0D1117]">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 sm:gap-6">
             <div>
-              <h2 className="font-display text-4xl sm:text-[46px] xl:text-[50px] font-extrabold tracking-tight text-[#1E2330] dark:text-white leading-tight">
+              <h2 className="font-display text-[28px] sm:text-[46px] xl:text-[50px] font-extrabold tracking-tight text-[#1E2330] dark:text-white leading-tight">
                 Free Tools You&rsquo;d Usually Pay For
               </h2>
-              <p className="mt-4 text-[16.5px] sm:text-[17.5px] text-[#5B6270] dark:text-slate-400">
+              <p className="mt-3 sm:mt-4 text-[15px] sm:text-[17.5px] text-[#5B6270] dark:text-slate-400">
                 No Limits, No Sign-Up
               </p>
-              <p className="mt-1 text-[16.5px] sm:text-[17.5px] text-[#5B6270] dark:text-slate-400">
+              <p className="mt-1 text-[15px] sm:text-[17.5px] text-[#5B6270] dark:text-slate-400">
                 Here&rsquo;s our featured tools
               </p>
             </div>
 
             {/* Carousel Left / Right Circular Buttons */}
-            <div className="flex items-center gap-3.5 shrink-0">
+            <div className="flex items-center gap-3 sm:gap-3.5 shrink-0">
               <button
                 type="button"
                 onClick={() => scrollCarousel(-1)}
-                className="w-[52px] h-[52px] rounded-full bg-white dark:bg-[#161B22] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center shadow-xs transition-colors"
+                className="w-11 h-11 sm:w-[52px] sm:h-[52px] rounded-full bg-white dark:bg-[#161B22] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center shadow-xs transition-colors"
                 aria-label="Scroll featured tools left"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -475,7 +475,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => scrollCarousel(1)}
-                className="w-[52px] h-[52px] rounded-full bg-[#FF6B00] hover:bg-[#E65A00] text-white flex items-center justify-center shadow-sm transition-colors"
+                className="w-11 h-11 sm:w-[52px] sm:h-[52px] rounded-full bg-[#FF6B00] hover:bg-[#E65A00] text-white flex items-center justify-center shadow-sm transition-colors"
                 aria-label="Scroll featured tools right"
               >
                 <ArrowRight className="w-5 h-5" />
@@ -486,7 +486,7 @@ export function HomePage({
           {/* Full-Scale 4 Featured Tool Showcase Cards */}
           <div
             ref={carouselRef}
-            className="mt-12 flex gap-7 overflow-x-auto pb-4 no-scrollbar snap-x snap-mandatory"
+            className="mt-8 sm:mt-12 flex gap-4 sm:gap-7 overflow-x-auto pb-4 no-scrollbar snap-x snap-mandatory"
           >
             {/* Card 1: Background Remover */}
             <div
@@ -494,7 +494,7 @@ export function HomePage({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onSelectTool('remove-background')}
-              className="snap-start shrink-0 w-[320px] sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
+              className="snap-start shrink-0 w-[84vw] max-w-[340px] sm:max-w-none sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-4 sm:p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
             >
               <div className="h-[268px] rounded-xl bg-[#E4E1FF] dark:bg-[#231F44] pt-7 px-5 overflow-hidden flex items-end justify-center">
                 <div className="w-full h-full bg-white rounded-t-xl shadow-sm p-3.5 text-center flex flex-col">
@@ -537,7 +537,7 @@ export function HomePage({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onSelectTool('photo-cleanup')}
-              className="snap-start shrink-0 w-[320px] sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
+              className="snap-start shrink-0 w-[84vw] max-w-[340px] sm:max-w-none sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-4 sm:p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
             >
               <div className="h-[268px] rounded-xl bg-[#DDFDE3] dark:bg-[#153122] pt-7 px-5 overflow-hidden flex items-end justify-center">
                 <div className="w-full h-full bg-white rounded-t-xl shadow-sm p-3.5 text-center flex flex-col">
@@ -587,7 +587,7 @@ export function HomePage({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onSelectTool('image-describer')}
-              className="snap-start shrink-0 w-[320px] sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
+              className="snap-start shrink-0 w-[84vw] max-w-[340px] sm:max-w-none sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-4 sm:p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
             >
               <div className="h-[268px] rounded-xl bg-[#FCDDFD] dark:bg-[#351B3A] pt-6 px-5 overflow-hidden flex items-end justify-center">
                 <div className="w-full h-full bg-white rounded-t-xl shadow-sm p-3.5 flex flex-col">
@@ -626,7 +626,7 @@ export function HomePage({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onSelectTool('edit-pdf')}
-              className="snap-start shrink-0 w-[320px] sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
+              className="snap-start shrink-0 w-[84vw] max-w-[340px] sm:max-w-none sm:w-[375px] xl:w-[395px] bg-white dark:bg-[#161B22] rounded-2xl tinywow-card-shadow border border-slate-100 dark:border-slate-800 p-4 sm:p-5 cursor-pointer group hover:-translate-y-1 transition-transform"
             >
               <div className="h-[268px] rounded-xl bg-[#DCEBFF] dark:bg-[#192842] pt-6 px-5 overflow-hidden flex items-end justify-center">
                 <div className="w-full h-full bg-white rounded-t-xl shadow-sm p-3.5 flex flex-col">

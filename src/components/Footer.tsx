@@ -43,8 +43,8 @@ export function Footer({
 }: FooterProps) {
   return (
     <footer className="bg-white dark:bg-[#0D1117] border-t border-slate-100 dark:border-slate-800">
-      <div className="max-w-[1320px] mx-auto px-5 sm:px-8 py-20">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-12 sm:py-20">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-12">
           {/* Left Brand & 1-Hour Privacy Statement (Exact Screenshot 5) */}
           <div className="md:col-span-4 space-y-5">
             <button type="button" onClick={onGoHome} className="text-left">

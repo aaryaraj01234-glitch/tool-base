@@ -424,12 +424,12 @@ export function FileToolWorkspace({ tool, onFileProduced }: FileToolWorkspacePro
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F141D] p-8 flex items-center justify-center">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F141D] p-5 sm:p-8 flex items-center justify-center">
           {qrPngUrl && (
             <img
               src={qrPngUrl}
               alt="Generated QR code"
-              className="w-60 h-60 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700"
+              className="w-48 h-48 sm:w-60 sm:h-60 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700"
             />
           )}
         </div>
@@ -735,19 +735,19 @@ export function FileToolWorkspace({ tool, onFileProduced }: FileToolWorkspacePro
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden font-mono text-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto font-mono text-xs">
           {diffLines.map((row) => (
             <div
               key={row.line}
-              className={`grid grid-cols-2 border-b border-slate-100 dark:border-slate-800/80 ${
+              className={`grid grid-cols-1 sm:grid-cols-2 border-b border-slate-100 dark:border-slate-800/80 ${
                 row.changed ? 'bg-amber-50/70 dark:bg-amber-950/20' : ''
               }`}
             >
-              <div className={`px-3 py-2 border-r border-slate-200 dark:border-slate-800 ${row.changed ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`}>
+              <div className={`px-3 py-2 border-b sm:border-b-0 sm:border-r border-slate-200 dark:border-slate-800 break-words ${row.changed ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`}>
                 <span className="inline-block w-6 text-slate-400 select-none">{row.line}</span>
                 {row.left}
               </div>
-              <div className={`px-3 py-2 ${row.changed ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'}`}>
+              <div className={`px-3 py-2 break-words ${row.changed ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'}`}>
                 <span className="inline-block w-6 text-slate-400 select-none">{row.line}</span>
                 {row.right}
               </div>

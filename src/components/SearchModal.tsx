@@ -35,7 +35,7 @@ export function SearchModal({ open, onClose, onSelectTool }: SearchModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-6 sm:pt-24 px-3 sm:px-4 bg-slate-900/50 backdrop-blur-xs"
       onClick={onClose}
     >
       <div

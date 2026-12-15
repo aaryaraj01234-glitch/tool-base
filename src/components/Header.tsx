@@ -84,7 +84,7 @@ export function Header({
     <header className="sticky top-0 z-40 bg-white dark:bg-[#0D1117] border-b border-slate-100 dark:border-slate-800/90 shadow-[0_2px_14px_rgba(20,40,80,0.03)]">
       <div
         ref={navRef}
-        className="max-w-[1360px] mx-auto px-5 sm:px-8 h-[84px] flex items-center justify-between gap-6"
+        className="max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 h-[68px] sm:h-[84px] flex items-center justify-between gap-2 sm:gap-6"
       >
         {/* Left: Tool Base Logo */}
         <button
@@ -94,15 +94,15 @@ export function Header({
             setMobileMenuOpen(false);
             onGoHome();
           }}
-          className="flex items-center gap-3 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] rounded-lg"
+          className="flex items-center gap-2 sm:gap-3 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] rounded-lg"
           aria-label="Tool Base Home"
         >
-          <ToolBaseMark className="w-11 h-11" />
+          <ToolBaseMark className="w-9 h-9 sm:w-11 sm:h-11" />
           <div className="flex flex-col leading-none text-left">
-            <span className="font-display text-[23px] font-extrabold tracking-tight text-[#1E2330] dark:text-white">
+            <span className="font-display text-[19px] sm:text-[23px] font-extrabold tracking-tight text-[#1E2330] dark:text-white">
               Tool <span className="text-[#FF6B00]">Base</span>
             </span>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 self-end -mt-0.5 tracking-tight">
+            <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 self-end -mt-0.5 tracking-tight">
               by <strong className="font-bold text-slate-700 dark:text-slate-300">Aaryx</strong>
             </span>
           </div>
@@ -211,28 +211,28 @@ export function Header({
         </nav>
 
         {/* Right: Moon Circle, Share Circle, Divider, Search Box, My Files Button */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={onToggleDarkMode}
-            className="w-11 h-11 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00] transition-colors shrink-0"
+            className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00] transition-colors shrink-0"
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             title={darkMode ? 'Light mode' : 'Dark mode'}
           >
-            {darkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+            {darkMode ? <Sun className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> : <Moon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}
           </button>
 
           <button
             type="button"
             onClick={handleShare}
-            className="relative w-11 h-11 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00] transition-colors shrink-0"
+            className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00] transition-colors shrink-0"
             aria-label="Share Tool Base"
             title="Copy page link"
           >
             {sharedCopied ? (
-              <Check className="w-[18px] h-[18px] text-emerald-500" />
+              <Check className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-emerald-500" />
             ) : (
-              <Share2 className="w-[18px] h-[18px]" />
+              <Share2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
             )}
           </button>
 
@@ -244,16 +244,16 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSearch}
-            className="hidden sm:flex items-center gap-3 w-44 lg:w-48 xl:w-64 px-4 py-3 rounded-xl bg-[#F4F5F7] dark:bg-slate-800/90 hover:bg-[#EBEEF2] dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 text-[15px] transition-colors text-left"
+            className="hidden sm:flex items-center gap-2.5 sm:gap-3 w-36 md:w-44 lg:w-48 xl:w-64 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-[#F4F5F7] dark:bg-slate-800/90 hover:bg-[#EBEEF2] dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 text-[14px] sm:text-[15px] transition-colors text-left"
           >
-            <Search className="w-[18px] h-[18px] text-slate-500 shrink-0" />
+            <Search className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] text-slate-500 shrink-0" />
             <span>Search</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSearch}
-            className="sm:hidden w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300"
+            className="sm:hidden w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300"
             aria-label="Search tools"
           >
             <Search className="w-4 h-4" />
@@ -262,7 +262,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenMyFiles}
-            className="px-6 xl:px-8 py-3 bg-[#FF6B00] hover:bg-[#E65A00] text-white text-[15px] font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="px-3 sm:px-6 xl:px-8 py-2 sm:py-3 bg-[#FF6B00] hover:bg-[#E65A00] text-white text-[13px] sm:text-[15px] font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             {savedFilesCount > 0 ? `My Files (${savedFilesCount})` : 'My Files'}
           </button>
@@ -270,7 +270,7 @@ export function Header({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="lg:hidden p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0"
+            className="lg:hidden p-1.5 sm:p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -280,7 +280,7 @@ export function Header({
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1117] px-4 py-3 space-y-1">
+        <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1117] px-4 py-3 space-y-1 max-h-[calc(100vh-68px)] overflow-y-auto shadow-lg">
           <button
             type="button"
             onClick={() => {

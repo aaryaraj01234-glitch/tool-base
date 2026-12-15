@@ -50,7 +50,7 @@ export function FileDropZone({
           inputRef.current?.click();
         }
       }}
-      className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 sm:p-14 text-center transition-all ${
+      className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 sm:p-14 text-center transition-all ${
         isDragging
           ? 'border-[#FF6B00] bg-[#FFF6EC]/80 dark:bg-[#FF6B00]/10 scale-[1.005]'
           : 'border-slate-300 dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0F141D] hover:border-[#FF6B00]/70'
