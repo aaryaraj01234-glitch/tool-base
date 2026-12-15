@@ -16,12 +16,14 @@ import { formatBytes, triggerDownload } from '../../utils/myFiles';
 import {
   QUALITY_PRESETS,
   QualityPresetId,
-  buildVideoEnhanceFilterCss,
-  buildVideoSharpenKernel,
+  buildVideoPreviewCss,
   computeEnhancedDimensions,
+  createWebGLVideoEnhancer,
   getQualityPreset,
+  type WebGLVideoEnhancer,
 } from '../../utils/qualityEnhancer';
-import { FileDropZone } from './FileDropZone';
+import { encodePhoneCompatibleMp4 } from '../../utils/mp4Encoder';
+import { FileDropZone, MAX_UPLOAD_SIZE_BYTES, MAX_UPLOAD_SIZE_MB } from './FileDropZone';
 
 interface VideoToolWorkspaceProps {
   tool: ToolItem;
@@ -71,27 +73,81 @@ function encodeAudioBufferToWav(buffer: AudioBuffer, startSec = 0, endSec?: numb
   return new Blob([wav], { type: 'audio/wav' });
 }
 
-function pickBestVideoMime(withAudio: boolean): { mimeType: string; ext: 'mp4' | 'webm' } {
-  const candidates: Array<{ mime: string; ext: 'mp4' | 'webm' }> = withAudio
+interface RecorderPick {
+  recorder: MediaRecorder;
+  ext: 'mp4' | 'webm';
+  blobMime: string;
+}
+
+/**
+ * Safely creates a MediaRecorder across desktop & mobile (Android Chrome + iOS Safari)
+ * without using restrictive H.264 level caps that fail at 1080p/1440p/2160p/4K.
+ */
+function createSafeMediaRecorder(
+  stream: MediaStream,
+  targetBitrate: number,
+  hasAudio: boolean
+): RecorderPick {
+  if (typeof MediaRecorder === 'undefined') {
+    throw new Error('MediaRecorder is not supported in this browser.');
+  }
+
+  const candidates: Array<{ mime?: string; ext: 'mp4' | 'webm'; blobMime: string }> = hasAudio
     ? [
-        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
-        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
-        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
-        { mime: 'video/webm', ext: 'webm' },
+        { mime: 'video/mp4;codecs=avc1.640033,mp4a.40.2', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=avc1.4d4033,mp4a.40.2', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=avc1.42E028,mp4a.40.2', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm', blobMime: 'video/webm' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm', blobMime: 'video/webm' },
+        { mime: 'video/webm', ext: 'webm', blobMime: 'video/webm' },
+        { mime: undefined, ext: 'webm', blobMime: 'video/webm' },
       ]
     : [
-        { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
-        { mime: 'video/webm;codecs=vp9', ext: 'webm' },
-        { mime: 'video/webm;codecs=vp8', ext: 'webm' },
-        { mime: 'video/webm', ext: 'webm' },
+        { mime: 'video/mp4;codecs=avc1.640033', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=avc1.4d4033', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=avc1.42E028', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=avc1', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/mp4', ext: 'mp4', blobMime: 'video/mp4' },
+        { mime: 'video/webm;codecs=vp8', ext: 'webm', blobMime: 'video/webm' },
+        { mime: 'video/webm;codecs=vp9', ext: 'webm', blobMime: 'video/webm' },
+        { mime: 'video/webm', ext: 'webm', blobMime: 'video/webm' },
+        { mime: undefined, ext: 'webm', blobMime: 'video/webm' },
       ];
 
-  for (const c of candidates) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c.mime)) {
-      return { mimeType: c.mime, ext: c.ext };
+  // Try preferred codec + target bitrate first, then lower bitrate, then browser default
+  const bitrateTries = [targetBitrate, Math.min(targetBitrate, 8_000_000), undefined];
+
+  for (const cand of candidates) {
+    if (cand.mime && !MediaRecorder.isTypeSupported(cand.mime)) continue;
+    for (const bps of bitrateTries) {
+      try {
+        const options: MediaRecorderOptions = {};
+        if (cand.mime) options.mimeType = cand.mime;
+        if (bps) options.videoBitsPerSecond = bps;
+        const recorder = new MediaRecorder(stream, options);
+        const actualMime = recorder.mimeType || cand.blobMime;
+        const isMp4 = actualMime.includes('mp4');
+        return {
+          recorder,
+          ext: isMp4 ? 'mp4' : cand.ext,
+          blobMime: isMp4 ? 'video/mp4' : 'video/webm',
+        };
+      } catch {
+        // Try next bitrate / codec combination
+      }
     }
   }
-  return { mimeType: 'video/webm', ext: 'webm' };
+
+  const fallback = new MediaRecorder(stream);
+  const actualMime = fallback.mimeType || 'video/webm';
+  const isMp4 = actualMime.includes('mp4');
+  return {
+    recorder: fallback,
+    ext: isMp4 ? 'mp4' : 'webm',
+    blobMime: isMp4 ? 'video/mp4' : 'video/webm',
+  };
 }
 
 export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceProps) {
@@ -129,21 +185,8 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
   const audioRef = useRef<HTMLAudioElement>(null);
   const cancelRef = useRef(false);
 
-  const sharpenFilterId = 'toolbase-video-sharpen-filter';
-
-  const sharpenKernel = useMemo(
-    () => buildVideoSharpenKernel(enhanceSharpness),
-    [enhanceSharpness]
-  );
-
-  const enhanceFilterCss = useMemo(
-    () =>
-      buildVideoEnhanceFilterCss(
-        enhanceClarity,
-        enhanceVibrance,
-        enhanceSharpness,
-        sharpenFilterId
-      ),
+  const previewFilterCss = useMemo(
+    () => buildVideoPreviewCss(enhanceClarity, enhanceVibrance, enhanceSharpness),
     [enhanceClarity, enhanceVibrance, enhanceSharpness]
   );
 
@@ -168,6 +211,12 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
   const handleSelected = (files: File[]) => {
     const f = files[0];
     if (!f) return;
+    if (f.size > MAX_UPLOAD_SIZE_BYTES) {
+      setError(
+        `"${f.name}" is ${formatBytes(f.size)}. Maximum upload size limit is ${MAX_UPLOAD_SIZE_MB} MB.`
+      );
+      return;
+    }
     if (mediaUrl) URL.revokeObjectURL(mediaUrl);
     const url = URL.createObjectURL(f);
     setFile(f);
@@ -205,7 +254,10 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
     setProgressMsg('Decoding audio track...');
     try {
       const arr = await file.arrayBuffer();
-      const ctx = new AudioContext();
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
       const decoded = await ctx.decodeAudioData(arr);
       const start = tool.engine === 'audio-trim' ? startSec : 0;
       const end = tool.engine === 'audio-trim' ? endSec : decoded.duration;
@@ -224,6 +276,7 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
   const processVideoViaCanvas = async () => {
     const previewVideo = videoRef.current;
     if (!previewVideo || !file || !mediaUrl) return;
+
     setProcessing(true);
     setError('');
     setProgressPct(0);
@@ -235,26 +288,88 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
       isEnhance ? `Preparing ${presetMeta.label} enhancement...` : 'Recording processed clip...'
     );
 
+    // Pause visible preview player during processing
+    try {
+      previewVideo.pause();
+    } catch {
+      // ignore
+    }
+
     let audioCtx: AudioContext | null = null;
     let workVideo: HTMLVideoElement | null = null;
+    let glEnhancer: WebGLVideoEnhancer | null = null;
+    let hiddenHost: HTMLDivElement | null = null;
+
+    const shouldKeepAudio =
+      (isEnhance && preserveAudio) ||
+      tool.engine === 'video-trim' ||
+      tool.engine === 'video-compress';
 
     try {
-      // Use a dedicated detached video element for clean, repeatable rendering + silent audio capture
+      // Create AudioContext synchronously inside user click gesture for mobile Safari/Chrome
+      if (shouldKeepAudio) {
+        try {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          if (AudioCtx) {
+            audioCtx = new AudioCtx();
+          }
+        } catch {
+          audioCtx = null;
+        }
+      }
+
+      // Mount hidden working video inside DOM (required on iOS Safari & Android Chrome so frames actually decode!)
+      hiddenHost = document.createElement('div');
+      hiddenHost.style.position = 'fixed';
+      hiddenHost.style.left = '-9999px';
+      hiddenHost.style.top = '0';
+      hiddenHost.style.width = '2px';
+      hiddenHost.style.height = '2px';
+      hiddenHost.style.opacity = '0.001';
+      hiddenHost.style.pointerEvents = 'none';
+      hiddenHost.style.overflow = 'hidden';
+
       workVideo = document.createElement('video');
-      workVideo.src = mediaUrl;
       workVideo.playsInline = true;
+      workVideo.setAttribute('playsinline', '');
+      workVideo.setAttribute('webkit-playsinline', '');
       workVideo.preload = 'auto';
-      workVideo.crossOrigin = 'anonymous';
+      workVideo.muted = true; // Start muted so mobile autoplay policy never blocks initial play
+      workVideo.src = mediaUrl;
+
+      hiddenHost.appendChild(workVideo);
+      document.body.appendChild(hiddenHost);
 
       await new Promise<void>((resolve, reject) => {
         if (!workVideo) return reject(new Error('Missing video element'));
-        workVideo.onloadedmetadata = () => resolve();
-        workVideo.onerror = () => reject(new Error('Failed to load video for processing'));
+        if (workVideo.readyState >= 1) {
+          resolve();
+          return;
+        }
+        const onLoaded = () => {
+          cleanup();
+          resolve();
+        };
+        const onErr = () => {
+          cleanup();
+          reject(new Error('This video codec cannot be decoded by your browser.'));
+        };
+        const cleanup = () => {
+          workVideo?.removeEventListener('loadedmetadata', onLoaded);
+          workVideo?.removeEventListener('error', onErr);
+        };
+        workVideo.addEventListener('loadedmetadata', onLoaded);
+        workVideo.addEventListener('error', onErr);
+        workVideo.load();
       });
 
-      const srcW = workVideo.videoWidth || previewVideo.videoWidth;
-      const srcH = workVideo.videoHeight || previewVideo.videoHeight;
-      const vidDuration = workVideo.duration || duration || 10;
+      const srcW = workVideo.videoWidth || previewVideo.videoWidth || 1280;
+      const srcH = workVideo.videoHeight || previewVideo.videoHeight || 720;
+      const vidDuration = Number.isFinite(workVideo.duration) && workVideo.duration > 0
+        ? workVideo.duration
+        : duration || 10;
 
       const clipStart = tool.engine === 'video-trim' || tool.engine === 'video-to-gif' ? startSec : 0;
       const clipEnd =
@@ -276,26 +391,113 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
         outH = Math.max(90, Math.round((srcH * dimScale) / 2) * 2);
       }
 
+      // Create rendering canvas (WebGL GPU shader for Quality Enhancer, Canvas 2D fallback if unavailable)
       const canvas = document.createElement('canvas');
       canvas.width = outW;
       canvas.height = outH;
-      const ctx = canvas.getContext('2d')!;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+
+      let ctx2d: CanvasRenderingContext2D | null = null;
+      if (isEnhance) {
+        glEnhancer = createWebGLVideoEnhancer(canvas);
+      }
+      if (!glEnhancer) {
+        ctx2d = canvas.getContext('2d');
+        if (!ctx2d) {
+          throw new Error('Canvas rendering context is unavailable on this device.');
+        }
+        ctx2d.imageSmoothingEnabled = true;
+        ctx2d.imageSmoothingQuality = 'high';
+      }
+
+      const renderCurrentFrame = () => {
+        if (!workVideo || workVideo.readyState < 2) return;
+        if (glEnhancer) {
+          glEnhancer.renderFrame(workVideo, {
+            sharpness: enhanceSharpness,
+            clarity: enhanceClarity,
+            vibrance: enhanceVibrance,
+          });
+        } else if (ctx2d) {
+          if (isEnhance && 'filter' in ctx2d) {
+            try {
+              ctx2d.filter = previewFilterCss;
+            } catch {
+              // ignore unsupported filter on Safari
+            }
+          }
+          ctx2d.drawImage(workVideo, 0, 0, outW, outH);
+          if (isEnhance && 'filter' in ctx2d) {
+            try {
+              ctx2d.filter = 'none';
+            } catch {
+              // ignore
+            }
+          }
+        }
+      };
+
+      const targetBitrate = isEnhance
+        ? presetMeta.bitrate
+        : tool.engine === 'video-compress'
+          ? 900_000
+          : 2_800_000;
+
+      // Primary path: encode standard Fast-Start MP4 (H.264 + AAC) via WebCodecs + mp4-muxer
+      // so the downloaded video plays natively in every Android & iPhone Gallery / Video Player.
+      const mp4Blob = await encodePhoneCompatibleMp4({
+        file,
+        workVideo,
+        canvas,
+        outW,
+        outH,
+        bitrate: targetBitrate,
+        clipStart,
+        clipEnd,
+        rate,
+        preserveAudio: shouldKeepAudio,
+        renderCurrentFrame,
+        onProgress: (pct) => {
+          setProgressPct(pct);
+          setProgressMsg(
+            isEnhance
+              ? `Enhancing to ${presetMeta.label} MP4... ${pct}%`
+              : `Encoding MP4... ${pct}%`
+          );
+        },
+        isCancelled: () => cancelRef.current,
+      });
+
+      if (cancelRef.current) {
+        setProgressMsg('');
+        setProgressPct(0);
+        return;
+      }
+
+      if (mp4Blob && mp4Blob.size > 0) {
+        const base = file.name.replace(/\.[^.]+$/, '');
+        const suffix = isEnhance ? `enhanced-${enhancePreset}` : tool.id;
+        const resLabel = isEnhance ? `MP4 · ${presetMeta.label} (${outW}×${outH})` : 'MP4';
+        finishOutput(mp4Blob, `${base}-${suffix}.mp4`, resLabel);
+        return;
+      }
+
+      // Fallback path (browsers without WebCodecs H.264): MediaRecorder prioritizing H.264 MP4
+      if (typeof canvas.captureStream !== 'function') {
+        throw new Error('Your browser does not support video stream recording.');
+      }
 
       const fps = tool.engine === 'video-to-gif' ? 18 : 30;
       const canvasStream = canvas.captureStream(fps);
       const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
 
       let hasAudioTrack = false;
-      const shouldKeepAudio =
-        (isEnhance && preserveAudio) ||
-        tool.engine === 'video-trim' ||
-        tool.engine === 'video-compress';
-
-      if (shouldKeepAudio) {
+      if (shouldKeepAudio && audioCtx) {
         try {
-          audioCtx = new AudioContext();
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+          workVideo.muted = false;
+          workVideo.volume = 1;
           const sourceNode = audioCtx.createMediaElementSource(workVideo);
           const destNode = audioCtx.createMediaStreamDestination();
           sourceNode.connect(destNode);
@@ -304,71 +506,125 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
             tracks.push(...audioTracks);
             hasAudioTrack = true;
           }
-          workVideo.muted = false;
-          workVideo.volume = 1;
         } catch {
           workVideo.muted = true;
         }
-      } else {
-        workVideo.muted = true;
       }
 
       const combinedStream = new MediaStream(tracks);
-      const { mimeType, ext } = pickBestVideoMime(hasAudioTrack);
-      const targetBitrate = isEnhance
-        ? presetMeta.bitrate
-        : tool.engine === 'video-compress'
-          ? 900_000
-          : 2_800_000;
 
-      const recorder = new MediaRecorder(combinedStream, {
-        mimeType,
-        videoBitsPerSecond: targetBitrate,
-      });
+      let { recorder, ext, blobMime } = createSafeMediaRecorder(
+        combinedStream,
+        targetBitrate,
+        hasAudioTrack
+      );
 
       const chunks: BlobPart[] = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
+      let recorderError: Error | null = null;
+      let resolveDone!: (blob: Blob) => void;
+      let rejectDone!: (err: Error) => void;
+      const donePromise = new Promise<Blob>((resolve, reject) => {
+        resolveDone = resolve;
+        rejectDone = reject;
+      });
+
+      const attachRecorderHandlers = (rec: MediaRecorder, mimeForBlob: string) => {
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onerror = () => {
+          recorderError = new Error(
+            'Your phone encoder could not handle this resolution. Try 1080p or 1440p preset.'
+          );
+        };
+        rec.onstop = () => {
+          if (recorderError) {
+            rejectDone(recorderError);
+            return;
+          }
+          const blob = new Blob(chunks, { type: mimeForBlob });
+          if (blob.size === 0 && !cancelRef.current) {
+            rejectDone(new Error('No video frames were recorded. Please try 1080p preset.'));
+            return;
+          }
+          resolveDone(blob);
+        };
       };
 
-      const donePromise = new Promise<Blob>((resolve) => {
-        recorder.onstop = () =>
-          resolve(new Blob(chunks, { type: ext === 'mp4' ? 'video/mp4' : 'video/webm' }));
-      });
+      attachRecorderHandlers(recorder, blobMime);
 
       workVideo.playbackRate = rate;
       workVideo.currentTime = clipStart;
-
       await new Promise<void>((resolve) => {
         if (!workVideo) return resolve();
-        workVideo.onseeked = () => resolve();
+        const done = () => resolve();
+        workVideo.addEventListener('seeked', done, { once: true });
+        window.setTimeout(done, 800);
       });
 
-      if (audioCtx && audioCtx.state === 'suspended') {
-        await audioCtx.resume().catch(() => {});
+      try {
+        await workVideo.play();
+      } catch {
+        workVideo.muted = true;
+        await workVideo.play();
       }
 
-      recorder.start(250);
-      await workVideo.play();
+      if (workVideo.readyState < 2) {
+        await new Promise<void>((resolve) => {
+          if (!workVideo) return resolve();
+          const done = () => resolve();
+          workVideo.addEventListener('loadeddata', done, { once: true });
+          window.setTimeout(done, 1500);
+        });
+      }
 
-      const activeFilter = isEnhance ? enhanceFilterCss : 'none';
+      renderCurrentFrame();
 
-      const drawFrame = () => {
+      try {
+        recorder.start(250);
+      } catch {
+        const videoOnlyStream = new MediaStream(canvasStream.getVideoTracks());
+        const retryPick = createSafeMediaRecorder(
+          videoOnlyStream,
+          Math.min(targetBitrate, 8_000_000),
+          false
+        );
+        recorder = retryPick.recorder;
+        ext = retryPick.ext;
+        blobMime = retryPick.blobMime;
+        attachRecorderHandlers(recorder, blobMime);
+        recorder.start(250);
+      }
+
+      const stopRecordingSafely = () => {
+        if (workVideo) workVideo.pause();
+        if (recorder.state !== 'inactive') {
+          try {
+            recorder.stop();
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      workVideo.onended = () => {
+        stopRecordingSafely();
+      };
+
+      const drawLoop = () => {
         if (!workVideo) return;
         if (
           cancelRef.current ||
+          recorderError ||
           workVideo.paused ||
           workVideo.ended ||
           workVideo.currentTime >= clipEnd
         ) {
-          workVideo.pause();
-          if (recorder.state !== 'inactive') recorder.stop();
+          stopRecordingSafely();
           return;
         }
 
-        ctx.filter = activeFilter;
-        ctx.drawImage(workVideo, 0, 0, outW, outH);
-        ctx.filter = 'none';
+        renderCurrentFrame();
 
         const pct = Math.min(
           100,
@@ -379,20 +635,10 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
           isEnhance ? `Enhancing to ${presetMeta.label}... ${pct}%` : `Processing... ${pct}%`
         );
 
-        const rvfc = (
-          workVideo as HTMLVideoElement & {
-            requestVideoFrameCallback?: (cb: () => void) => number;
-          }
-        ).requestVideoFrameCallback;
-
-        if (typeof rvfc === 'function') {
-          rvfc.call(workVideo, drawFrame);
-        } else {
-          requestAnimationFrame(drawFrame);
-        }
+        requestAnimationFrame(drawLoop);
       };
 
-      requestAnimationFrame(drawFrame);
+      requestAnimationFrame(drawLoop);
 
       const outBlob = await donePromise;
       if (cancelRef.current) {
@@ -403,17 +649,27 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
 
       const base = file.name.replace(/\.[^.]+$/, '');
       const suffix = isEnhance ? `enhanced-${enhancePreset}` : tool.id;
-      const resLabel = isEnhance ? `${presetMeta.label} (${outW}×${outH})` : undefined;
+      const resLabel = isEnhance
+        ? `${ext.toUpperCase()} · ${presetMeta.label} (${outW}×${outH})`
+        : ext.toUpperCase();
       finishOutput(outBlob, `${base}-${suffix}.${ext}`, resLabel);
-    } catch {
-      setError(
-        'Video enhancement could not complete in this browser. Try a shorter clip or a lower preset like 1080p or 1440p.'
-      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Video enhancement could not complete in this browser. Try a shorter clip or 1080p preset.';
+      setError(msg);
     } finally {
+      if (glEnhancer) {
+        glEnhancer.dispose();
+      }
       if (workVideo) {
         workVideo.pause();
         workVideo.removeAttribute('src');
         workVideo.load();
+      }
+      if (hiddenHost && hiddenHost.parentNode) {
+        hiddenHost.parentNode.removeChild(hiddenHost);
       }
       if (audioCtx) {
         audioCtx.close().catch(() => {});
@@ -430,7 +686,7 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
     return (
       <FileDropZone
         category="video"
-        accept={isAudioTool ? 'audio/*' : 'video/*'}
+        accept={isAudioTool ? 'audio/*' : 'video/*,.mp4,.mov,.webm,.m4v,.3gp'}
         label={
           isAudioTool
             ? 'Upload Audio (MP3, WAV, OGG)'
@@ -446,21 +702,6 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
 
   return (
     <div className="space-y-6">
-      {/* Hidden GPU SVG Sharpening Filter for Video Quality Enhancer */}
-      {isEnhanceTool && (
-        <svg className="w-0 h-0 absolute pointer-events-none" aria-hidden="true">
-          <defs>
-            <filter id={sharpenFilterId} colorInterpolationFilters="sRGB">
-              <feConvolveMatrix
-                order="3"
-                preserveAlpha="true"
-                kernelMatrix={sharpenKernel}
-              />
-            </filter>
-          </defs>
-        </svg>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <div className="text-slate-600 dark:text-slate-400 tabular-nums">
           <span className="font-semibold text-slate-900 dark:text-white">{file.name}</span>
@@ -569,15 +810,17 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
               </div>
             )}
 
-            <div className="flex-1 flex items-center justify-center bg-black">
+            <div className="flex-1 flex items-center justify-center bg-black min-h-[220px]">
               <video
                 ref={videoRef}
+                key={mediaUrl}
                 src={mediaUrl}
                 controls
                 playsInline
+                preload="metadata"
                 style={
-                  isEnhanceTool
-                    ? { filter: compareOriginal ? 'none' : enhanceFilterCss }
+                  isEnhanceTool && !compareOriginal
+                    ? { filter: previewFilterCss }
                     : undefined
                 }
                 onLoadedMetadata={(e) => {
@@ -586,6 +829,11 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
                   setVideoDims({ w: v.videoWidth, h: v.videoHeight });
                   setStartSec(0);
                   setEndSec(Math.min(v.duration, tool.engine === 'video-to-gif' ? 6 : v.duration));
+                }}
+                onError={() => {
+                  setError(
+                    'This video format could not be played directly in your browser. Please upload a standard MP4 or WebM video.'
+                  );
                 }}
                 className="w-full max-h-[420px]"
               />
@@ -912,7 +1160,14 @@ export function VideoToolWorkspace({ tool, onFileProduced }: VideoToolWorkspaceP
             </button>
           </div>
           <div className="rounded-xl overflow-hidden bg-black">
-            <video src={result.url} controls playsInline className="w-full max-h-[360px]" />
+            <video
+              key={result.url}
+              src={result.url}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full max-h-[360px]"
+            />
           </div>
         </div>
       )}
