@@ -107,6 +107,8 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
     }
   };
 
+  const [imageMime, setImageMime] = useState('image/png');
+
   const handleOcrFileSelected = (files: File[]) => {
     const f = files[0];
     if (!f) return;
@@ -114,7 +116,45 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
     setOutput('');
     setError('');
     const reader = new FileReader();
-    reader.onload = () => setImagePreview(String(reader.result || ''));
+    reader.onload = () => {
+      const rawDataUrl = String(reader.result || '');
+      const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+      const detectedMime = f.type === 'image/jpg' ? 'image/jpeg' : f.type;
+
+      // Normalize unsupported types or very large phone photos via canvas so OCR is fast & reliable
+      if (!allowedMimes.has(detectedMime) || f.size > 3_500_000) {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 2048;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = maxDim / Math.max(width, height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            setImagePreview(canvas.toDataURL('image/jpeg', 0.9));
+            setImageMime('image/jpeg');
+            return;
+          }
+          setImagePreview(rawDataUrl);
+          setImageMime(allowedMimes.has(detectedMime) ? detectedMime : 'image/png');
+        };
+        img.onerror = () => {
+          setImagePreview(rawDataUrl);
+          setImageMime(allowedMimes.has(detectedMime) ? detectedMime : 'image/png');
+        };
+        img.src = rawDataUrl;
+      } else {
+        setImagePreview(rawDataUrl);
+        setImageMime(detectedMime);
+      }
+    };
     reader.readAsDataURL(f);
   };
 
@@ -128,7 +168,7 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageBase64: imagePreview,
-          mimeType: imageFile.type || 'image/png',
+          mimeType: imageMime || 'image/png',
           mode: tool.config?.defaultMode || 'ocr',
         }),
       });

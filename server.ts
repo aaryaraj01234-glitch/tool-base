@@ -97,18 +97,71 @@ interface OpenRouterResponsePayload {
   };
 }
 
+const DEFAULT_TEXT_MODELS = [
+  'openai/gpt-4o-mini',
+  'openrouter/free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'meta/muse-ember-1.1:free',
+];
+
+const DEFAULT_VISION_MODELS = [
+  'openai/gpt-4o-mini',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'meta/muse-ember-1.1:free',
+  'openrouter/free',
+];
+
+function sanitizeProviderMessage(raw?: string): string {
+  if (!raw || typeof raw !== 'string') return '';
+  return raw
+    .replace(/sk-[A-Za-z0-9_-]{8,}/g, '[redacted]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
+    .slice(0, 220)
+    .trim();
+}
+
+function mergeSystemIntoUser(messages: OpenRouterMessage[]): OpenRouterMessage[] {
+  const systemParts: string[] = [];
+  const rest: OpenRouterMessage[] = [];
+  for (const msg of messages) {
+    if (msg.role === 'system' && typeof msg.content === 'string') {
+      systemParts.push(msg.content);
+    } else {
+      rest.push(msg);
+    }
+  }
+  if (systemParts.length === 0 || rest.length === 0) {
+    return messages;
+  }
+  const prefix = `Instructions:\n${systemParts.join('\n')}\n\nUser Request:\n`;
+  const first = rest[0];
+  if (typeof first.content === 'string') {
+    return [{ ...first, content: `${prefix}${first.content}` }, ...rest.slice(1)];
+  }
+  return [
+    {
+      ...first,
+      content: [{ type: 'text', text: prefix }, ...first.content],
+    },
+    ...rest.slice(1),
+  ];
+}
+
 function extractMessageText(payload: OpenRouterResponsePayload): string {
   const content = payload.choices?.[0]?.message?.content;
+  let raw = '';
   if (typeof content === 'string') {
-    return content.trim();
-  }
-  if (Array.isArray(content)) {
-    return content
+    raw = content;
+  } else if (Array.isArray(content)) {
+    raw = content
       .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
-      .join('\n')
-      .trim();
+      .join('\n');
   }
-  return '';
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
 
 async function callOpenRouter(
@@ -127,11 +180,17 @@ async function callOpenRouter(
   const referer = (process.env.APP_URL || `http://localhost:${PORT}`).trim();
   let lastStatus = 502;
   let lastError = 'The AI service is temporarily unavailable. Please try again.';
+  let sawPrivacyPolicyBlock = false;
+  let sawInsufficientCredits = false;
 
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), OPENROUTER_TIMEOUT_MS);
+
+    const requestMessages = model.toLowerCase().includes('gemma')
+      ? mergeSystemIntoUser(messages)
+      : messages;
 
     try {
       const response = await fetch(OPENROUTER_API_URL, {
@@ -144,7 +203,7 @@ async function callOpenRouter(
         },
         body: JSON.stringify({
           model,
-          messages,
+          messages: requestMessages,
           temperature: 0.7,
         }),
         signal: controller.signal,
@@ -157,36 +216,48 @@ async function callOpenRouter(
         if (text) {
           return text;
         }
+        console.warn(`[openrouter] model=${model} returned empty content, trying fallback`);
         lastStatus = 502;
         lastError = 'The AI model returned an empty response. Please try again.';
         continue;
       }
 
+      const providerDetail = sanitizeProviderMessage(payload.error?.message);
+      console.warn(
+        `[openrouter] model=${model} status=${response.status}${providerDetail ? ` detail=${providerDetail}` : ''}`
+      );
+
       if (response.status === 401 || response.status === 403) {
         throw new OpenRouterRequestError(
-          'OpenRouter authentication failed. Please verify OPENROUTER_API_KEY in Settings -> Secrets.',
+          'OpenRouter authentication failed. Please check that OPENROUTER_API_KEY in Settings -> Secrets is valid and active.',
           502
         );
       }
 
-      const retryableFallback =
-        response.status === 402 ||
-        response.status === 404 ||
-        response.status === 429 ||
-        response.status === 503;
+      if (/data policy|privacy|guardrail/i.test(providerDetail)) {
+        sawPrivacyPolicyBlock = true;
+      }
+      if (response.status === 402 || /insufficient credits|credits/i.test(providerDetail)) {
+        sawInsufficientCredits = true;
+      }
 
       if (response.status === 429) {
         lastStatus = 429;
         lastError = 'AI service rate limit reached. Please wait a moment and try again.';
-      } else if (response.status === 402) {
+      } else if (sawPrivacyPolicyBlock) {
         lastStatus = 502;
-        lastError = 'OpenRouter account has insufficient credits for the selected model.';
+        lastError =
+          'OpenRouter free models are blocked by your OpenRouter Privacy settings. Enable "Free model publication" at openrouter.ai/settings/privacy or add credits.';
+      } else if (sawInsufficientCredits) {
+        lastStatus = 502;
+        lastError =
+          'OpenRouter account has insufficient credits for paid models and free fallback models were unavailable. Please try again or check OpenRouter settings.';
       } else {
         lastStatus = 502;
         lastError = 'The AI service could not complete this request. Please try again.';
       }
 
-      if (retryableFallback && i < models.length - 1) {
+      if (i < models.length - 1) {
         continue;
       }
 
@@ -196,9 +267,11 @@ async function callOpenRouter(
         throw err;
       }
       if (err instanceof Error && err.name === 'AbortError') {
+        console.warn(`[openrouter] model=${model} timed out`);
         lastStatus = 504;
         lastError = 'The AI request timed out. Please try again.';
       } else {
+        console.warn(`[openrouter] model=${model} network error`);
         lastStatus = 502;
         lastError = 'Unable to reach the AI service right now. Please try again.';
       }
@@ -316,7 +389,7 @@ app.post('/api/ai/write', async (req, res) => {
         { role: 'system', content: systemInstruction },
         { role: 'user', content: userContent },
       ],
-      [process.env.OPENROUTER_MODEL, 'openai/gpt-4o-mini', 'openrouter/free']
+      [process.env.OPENROUTER_MODEL, ...DEFAULT_TEXT_MODELS]
     );
 
     res.json({ text });
@@ -384,9 +457,7 @@ app.post('/api/ai/ocr', async (req, res) => {
       [
         process.env.OPENROUTER_VISION_MODEL,
         process.env.OPENROUTER_MODEL,
-        'openai/gpt-4o-mini',
-        'google/gemma-3-27b-it:free',
-        'openrouter/free',
+        ...DEFAULT_VISION_MODELS,
       ]
     );
 
