@@ -74,6 +74,33 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
     triggerDownload(url, fileName);
   };
 
+  const parseApiResponse = async (res: Response, fallbackError: string) => {
+    const rawText = await res.text();
+    let data: { text?: string; error?: string } | null = null;
+    try {
+      data = rawText ? (JSON.parse(rawText) as { text?: string; error?: string }) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!data) {
+      if (res.status === 404) {
+        throw new Error(
+          'AI backend route (/api/ai) was not found on this host. If deployed on Vercel, ensure the latest code with /api functions and OPENROUTER_API_KEY in Environment Variables is deployed.'
+        );
+      }
+      if (res.status === 504 || res.status === 502) {
+        throw new Error('The AI server took too long to respond. Please try again in a moment.');
+      }
+      throw new Error(fallbackError);
+    }
+
+    if (!res.ok) {
+      throw new Error(data.error || fallbackError);
+    }
+    return data;
+  };
+
   const handleGenerateWrite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim()) {
@@ -95,10 +122,7 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
           extraContext,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate content.');
-      }
+      const data = await parseApiResponse(res, 'Failed to generate content.');
       setOutput(data.text || '');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to reach AI service.');
@@ -172,10 +196,7 @@ export function AiToolWorkspace({ tool, onFileProduced }: AiToolWorkspaceProps) 
           mode: tool.config?.defaultMode || 'ocr',
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to analyze image.');
-      }
+      const data = await parseApiResponse(res, 'Failed to analyze image.');
       setOutput(data.text || '');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Image analysis failed.');
